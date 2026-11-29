@@ -1,9 +1,11 @@
 networks:
   red_publica:
     driver: bridge
+  red_servicios:
+    driver: bridge
+    internal: true
   red_interna:
     driver: bridge
-
 volumes:
   pgdata:
     driver: local
@@ -55,22 +57,49 @@ services:
       retries: 20
     networks:
       - red_interna
-
-  modulo-a:
-    build: ./modulo-a
-    container_name: modulo-a
+  ## Balanceadores de carga
+  nginx-publico:
+    image: nginx:alpine
+    container_name: nginx-publico
     ports:
-      - "8080:8080"
-    environment:
-      - MODULO_B_URL=http://modulo-b:5000
-      - MODULO_C_URL=http://modulo-c:6000
+      - "80:80"
+    volumes:
+      - ./nginx/publico.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - modulo-a
     networks:
       - red_publica
-      - red_interna
+
+  nginx-interno:
+    image: nginx:alpine
+    container_name: nginx-interno
+    volumes:
+      - ./nginx/interno.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - modulo-b
+      - modulo-c
+    networks:
+      - red_servicios
+ ##################################
+  modulo-a:
+    build: ./modulo-a
+    deploy:
+      replicas: 2
+    expose:
+      - "8080"
+    environment:
+      - MODULO_B_URL=http://nginx-interno/modulo-b
+      - MODULO_C_URL=http://nginx-interno/modulo-c
+    networks:
+      - red_publica
+      - red_servicios
 
   modulo-b:
     build: ./modulo-b
-    container_name: modulo-b
+    deploy:
+      replicas: 2
+    expose:
+      - "5000"
     environment:
       - DB_HOST=bd-relacional
       - DB_BACKUP_HOST=bd-relacional-backup
@@ -78,11 +107,18 @@ services:
     volumes:
       - pg_coord:/coord
     networks:
+      - red_servicios
       - red_interna
+    
 
   modulo-c:
     build: ./modulo-c
-    container_name: modulo-c
+    deploy:
+      replicas: 2
+    expose:
+      - "6000"
     env_file: ./modulo-c/.env
     networks:
+      - red_servicios
       - red_interna
+    
