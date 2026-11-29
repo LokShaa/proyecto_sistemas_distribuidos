@@ -125,11 +125,15 @@ async function refreshActivity() {
 function renderServices(services) {
   byId('services').replaceChildren(...services.map(service => {
     const card = element('article', null, 'subcard');
-    const heading = element('h3', service.nombre, 'monitor-status');
+    const titulo = `${service.modulo} (${service.replica || 'Réplica'})`;
+    const heading = element('h3', titulo, 'monitor-status');
     const [label, tone] = service.estado === 'online' ? ['En línea', 'ok']
       : service.estado === 'error' ? ['Error de consulta', 'warn'] : ['Sin respuesta', 'err'];
     heading.append(badge(label, tone));
-    card.append(heading, element('p', service.nodo || 'Instancia sin identificar', 'node-id monitor-copy'));
+
+    const detalleNodo = element('p', `Contenedor: ${service.nodo || 'Sin identificar'}`, 'node-id monitor-copy');
+    const detalleIp = element('p', `IP interna: ${service.ip || '—'}`, 'node-id monitor-copy');
+    card.append(heading, detalleNodo, detalleIp);
     return card;
   }));
 }

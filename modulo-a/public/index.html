@@ -25,6 +25,30 @@
       <a href="/salud.html">Monitor de salud</a>
     </nav>
 
+    <!-- Monitor Simultáneo de Réplicas y Ruta Activa -->
+    <section class="card" style="padding: 1rem 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <h2 style="margin-bottom: 0.15rem; font-size: 1rem;">Estado Simultáneo de Réplicas (Módulos A, B y C)</h2>
+          <p style="font-size: 0.78rem; color: var(--text-muted);">Detección en tiempo real de contenedores activos y ruta de ejecución de la última petición</p>
+        </div>
+        <span id="liveClusterBadge" class="pill pill-warn">Sondeando réplicas...</span>
+      </div>
+
+      <!-- Grid de todas las réplicas -->
+      <div id="liveReplicasGrid" class="service-grid" style="margin-bottom: 0.85rem;"></div>
+
+      <!-- Barra con la réplica activa que procesó la última petición -->
+      <div class="subcard" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; padding: 0.65rem 0.9rem;">
+        <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Última transacción atendida por:</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem;">
+          <span class="pill pill-ok" id="activeNodeA">Módulo A: —</span>
+          <span class="pill pill-ok" id="activeNodeB">Módulo B: —</span>
+          <span class="pill pill-ok" id="activeNodeC">Módulo C: —</span>
+        </div>
+      </div>
+    </section>
+
     <div class="grid">
       <!-- Operación Individual -->
       <div class="card">
@@ -254,6 +278,7 @@
         });
         const latencia = Math.round(performance.now() - inicio);
         const json = await res.json();
+        updateActiveRouteBadges(json, res.headers.get('X-Node-Id'));
         log.textContent = `// HTTP ${res.status} (${latencia} ms)\n` + JSON.stringify(json, null, 2);
       } catch (err) {
         log.textContent = 'Error de red: ' + err.message;
@@ -331,6 +356,7 @@
         const elapsed = performance.now() - t0;
         let data = null;
         try { data = await res.json(); } catch (_) { }
+        if (data) updateActiveRouteBadges(data, res.headers.get('X-Node-Id'));
         return { index: index + 1, tipo: reqInfo.tipo, status: res.status, elapsed, ok: res.status === 201, data };
       } catch (err) {
         const elapsed = performance.now() - t0;
@@ -441,6 +467,59 @@
       }
     });
 
+    // Actualiza en vivo el estado de TODAS las réplicas (A, B y C)
+    async function refreshLiveReplicas() {
+      const grid = document.getElementById('liveReplicasGrid');
+      const badge = document.getElementById('liveClusterBadge');
+      if (!grid) return;
+
+      try {
+        const res = await fetch('/api/monitor/salud', { cache: 'no-store' });
+        const data = await res.json();
+        const servicios = data.servicios || [];
+        const onlineCount = servicios.filter(s => s.estado === 'online').length;
+
+        badge.className = onlineCount === servicios.length && servicios.length > 0 ? 'pill pill-ok' : 'pill pill-warn';
+        badge.textContent = `${onlineCount} / ${servicios.length} réplicas activas`;
+
+        grid.innerHTML = servicios.map(s => {
+          const isOk = s.estado === 'online';
+          const pillClass = isOk ? 'pill-ok' : 'pill-err';
+          const statusText = isOk ? 'En línea' : 'Fuera de línea';
+          const opacityStyle = isOk ? '' : 'opacity: 0.72; border-color: rgba(239, 68, 68, 0.45);';
+          return `
+            <div class="subcard" style="padding: 0.65rem 0.8rem; ${opacityStyle}">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
+                <strong style="font-size: 0.8rem;">${s.modulo}</strong>
+                <span class="pill ${pillClass}">${statusText}</span>
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.3rem; font-family: monospace;">
+                ${s.replica || ''} · ID: <strong>${s.nodo}</strong> (${s.ip || '—'})
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch {
+        badge.className = 'pill pill-err';
+        badge.textContent = 'Error consultando clúster';
+      }
+    }
+
+    // Actualiza los badges de las réplicas activas que atendieron la última transacción
+    function updateActiveRouteBadges(jsonResponse, headerNodeA) {
+      const nodos = jsonResponse?.nodos || {};
+      const aud = jsonResponse?.auditoria || {};
+      const nodeA = nodos.modulo_a || aud.nodo_gateway || headerNodeA || '—';
+      const nodeB = nodos.modulo_b || aud.nodo_dominio || '—';
+      const nodeC = nodos.modulo_c || aud.nodo_auditoria || '—';
+
+      document.getElementById('activeNodeA').textContent = `Módulo A: ${nodeA}`;
+      document.getElementById('activeNodeB').textContent = `Módulo B: ${nodeB}`;
+      document.getElementById('activeNodeC').textContent = `Módulo C: ${nodeC}`;
+    }
+
+    refreshLiveReplicas();
+    setInterval(refreshLiveReplicas, 4000);
   </script>
 </body>
 

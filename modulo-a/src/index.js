@@ -1,4 +1,5 @@
 const path = require('path');
+const dns = require('dns').promises;
 const { hostname } = require('os');
 const fastify = require('fastify')({ logger: true });
 const fastifyStatic = require('@fastify/static');
@@ -13,6 +14,11 @@ fastify.addHook('onRequest', async (_req, reply) => {
   reply.header('X-Node-Id', NODE_ID);
 });
 
+// Endpoint de salud individual para cada réplica de Módulo A
+fastify.get('/health', async () => {
+  return { status: 'ok', servicio: 'modulo-a', nodo: NODE_ID };
+});
+
 // Servir la interfaz gráfica estática desde public/
 fastify.register(fastifyStatic, {
   root: path.join(__dirname, '..', 'public'),
@@ -22,13 +28,19 @@ fastify.register(fastifyStatic, {
 // Función auxiliar para enviar cualquier evento a Módulo C
 async function registrarAuditoria(payloadAuditoria) {
   try {
-    const { statusCode, body } = await request(`${MODULO_C_URL}/auditoria`, {
+    const { statusCode, body, headers } = await request(`${MODULO_C_URL}/auditoria`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...payloadAuditoria, nodo_gateway: NODE_ID })
     });
     if (statusCode === 201) {
-      return await body.json();
+      const data = await body.json();
+      return {
+        ...data,
+        nodo_gateway: NODE_ID,
+        nodo_dominio: payloadAuditoria.nodo_dominio || '',
+        nodo_auditoria: headers['x-node-id'] || ''
+      };
     }
     await body.dump();
   } catch (auditErr) {
@@ -105,6 +117,11 @@ fastify.post('/api/transacciones', async (req, reply) => {
     if (statusB !== 201) {
       return reply.status(statusB).send({
         mensaje: 'Transacción rechazada o fallida en Módulo B (registrada en auditoría)',
+        nodos: {
+          modulo_a: NODE_ID,
+          modulo_b: headersB['x-node-id'] || '—',
+          modulo_c: auditData?.nodo_auditoria || '—'
+        },
         error: dataB,
         auditoria: auditData
       });
@@ -113,6 +130,11 @@ fastify.post('/api/transacciones', async (req, reply) => {
     // 4. Respuesta consolidada al cliente cuando es exitosa
     return reply.status(201).send({
       mensaje: 'Transacción procesada y auditada con éxito',
+      nodos: {
+        modulo_a: NODE_ID,
+        modulo_b: headersB['x-node-id'] || '—',
+        modulo_c: auditData?.nodo_auditoria || '—'
+      },
       transaccion: dataB,
       auditoria: auditData
     });
@@ -169,24 +191,103 @@ fastify.get('/api/transacciones-bds', async (req, reply) => {
   }
 });
 
+// Memoria de réplicas conocidas para que no desaparezcan al apagarse
+const historialNodos = {
+  'modulo-a': new Map(),
+  'modulo-b': new Map(),
+  'modulo-c': new Map()
+};
+
+const REPLICAS_ESPERADAS = 2;
 const eventosFailover = [];
 let failoverPostgres;
 let ultimoMongo;
 let consultaSalud;
 
-async function consultarMonitor(url) {
+// Descubre todas las IPs activas de un servicio en Docker DNS y consulta cada réplica en simultáneo
+async function sondearReplicasServicio(serviceHost, port, endpoint, nombreModulo) {
+  let ips = [];
   try {
-    const { statusCode, headers, body } = await request(`${url}/monitor`, {
-      signal: AbortSignal.timeout(10000)
-    });
-    if (statusCode !== 200) {
-      await body.dump();
-      return { estado: 'error', nodo: headers['x-node-id'] || null };
-    }
-    return { estado: 'online', nodo: headers['x-node-id'] || null, datos: await body.json() };
+    ips = await dns.resolve4(serviceHost);
   } catch {
-    return { estado: 'sin_respuesta', nodo: null };
+    ips = [];
   }
+
+  ips.sort();
+  const registro = historialNodos[serviceHost];
+  const ipsActivas = new Set(ips);
+
+  // 1. Sondear las IPs que actualmente responde el DNS de Docker
+  await Promise.all(
+    ips.map(async (ip) => {
+      const targetUrl = `http://${ip}:${port}${endpoint}`;
+      try {
+        const { statusCode, headers, body } = await request(targetUrl, {
+          signal: AbortSignal.timeout(4000)
+        });
+        if (statusCode !== 200) {
+          await body.dump();
+          const previo = registro.get(ip);
+          registro.set(ip, {
+            modulo: nombreModulo,
+            ip,
+            nodo: headers['x-node-id'] || previo?.nodo || ip,
+            estado: 'error',
+            datos: null
+          });
+          return;
+        }
+        const datos = await body.json();
+        registro.set(ip, {
+          modulo: nombreModulo,
+          ip,
+          nodo: headers['x-node-id'] || datos.nodo || ip,
+          estado: 'online',
+          datos
+        });
+      } catch {
+        const previo = registro.get(ip);
+        registro.set(ip, {
+          modulo: nombreModulo,
+          ip,
+          nodo: previo?.nodo || ip,
+          estado: 'sin_respuesta',
+          datos: null
+        });
+      }
+    })
+  );
+
+  // 2. Marcar como "sin_respuesta" (Fuera de línea) las réplicas conocidas cuya IP desapareció del DNS
+  for (const [ip, info] of registro.entries()) {
+    if (!ipsActivas.has(ip)) {
+      registro.set(ip, {
+        ...info,
+        estado: 'sin_respuesta',
+        datos: null
+      });
+    }
+  }
+
+  // 3. Construir la lista final asegurando mostrar siempre al menos las 2 réplicas esperadas
+  const lista = Array.from(registro.values()).map((item, idx) => ({
+    ...item,
+    replica: `${serviceHost} #${idx + 1}`
+  }));
+
+  while (lista.length < REPLICAS_ESPERADAS) {
+    const idx = lista.length + 1;
+    lista.push({
+      modulo: nombreModulo,
+      replica: `${serviceHost} #${idx}`,
+      ip: 'Sin asignar',
+      nodo: 'Instancia detenida',
+      estado: 'sin_respuesta',
+      datos: null
+    });
+  }
+
+  return lista;
 }
 
 function agregarFailover(motor, desde, hacia, fecha) {
@@ -195,12 +296,19 @@ function agregarFailover(motor, desde, hacia, fecha) {
 }
 
 async function obtenerSalud() {
-  const [dominio, auditoria] = await Promise.all([
-    consultarMonitor(MODULO_B_URL), consultarMonitor(MODULO_C_URL)
+  // Consulta en paralelo TODAS las réplicas de A, B y C directamente por IP interna
+  const [replicasA, replicasB, replicasC] = await Promise.all([
+    sondearReplicasServicio('modulo-a', 8080, '/health', 'Módulo A · Gateway'),
+    sondearReplicasServicio('modulo-b', 5000, '/monitor', 'Módulo B · Dominio'),
+    sondearReplicasServicio('modulo-c', 6000, '/monitor', 'Módulo C · Auditoría')
   ]);
+
   const fecha = new Date().toISOString();
-  const postgres = dominio.datos || null;
-  const mongo = auditoria.datos || null;
+  const replicaBActiva = replicasB.find(r => r.estado === 'online' && r.datos);
+  const replicaCActiva = replicasC.find(r => r.estado === 'online' && r.datos);
+
+  const postgres = replicaBActiva ? replicaBActiva.datos : null;
+  const mongo = replicaCActiva ? replicaCActiva.datos : null;
 
   if (postgres?.failover && failoverPostgres !== postgres.failover.id) {
     failoverPostgres = postgres.failover.id;
@@ -217,11 +325,13 @@ async function obtenerSalud() {
 
   return {
     fecha,
-    servicios: [
-      { nombre: 'Módulo A · Gateway', estado: 'online', nodo: NODE_ID },
-      { nombre: 'Módulo B · Dominio', estado: dominio.estado, nodo: dominio.nodo },
-      { nombre: 'Módulo C · Auditoría', estado: auditoria.estado, nodo: auditoria.nodo }
-    ],
+    gateway_actual: NODE_ID,
+    servicios: [...replicasA, ...replicasB, ...replicasC],
+    resumen_modulos: {
+      modulo_a: replicasA,
+      modulo_b: replicasB,
+      modulo_c: replicasC
+    },
     postgres,
     mongo,
     eventos: [...eventosFailover]
