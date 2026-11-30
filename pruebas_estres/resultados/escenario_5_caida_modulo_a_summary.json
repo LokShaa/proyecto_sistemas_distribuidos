@@ -1,0 +1,14 @@
+{
+  "escenario": "escenario_5_caida_modulo_a",
+  "timestamp_utc": "2026-11-30T16:51:35.171Z",
+  "vus_objetivo": 15,
+  "duracion_segundos": 90.32,
+  "total_requests": 775,
+  "requests_fallidas": 73,
+  "tps_promedio": 8.58,
+  "latencia_avg_ms": 1102.74,
+  "latencia_p95_ms": 10000.3,
+  "latencia_p99_ms": 10001.08,
+  "latencia_max_ms": 10001.68,
+  "tasa_error_pct": 9.42
+}

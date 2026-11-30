@@ -1,0 +1,75 @@
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: obs-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./pruebas_estres/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - red_publica
+      - red_servicios
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: obs-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/estres_y_caos.json
+    volumes:
+      - ./pruebas_estres/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./pruebas_estres/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - red_publica
+      - red_servicios
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: chaos-toxiproxy
+    command:
+      - -host=0.0.0.0
+      - -config=/config/toxiproxy.json
+    ports:
+      - "8474:8474"
+    volumes:
+      - ./pruebas_estres/toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    depends_on:
+      - nginx-interno
+    networks:
+      - red_servicios
+      - red_publica
+
+  # Override SOLO al ejecutar con este archivo: enruta A->B y A->C por Toxiproxy
+  # sin tocar el codigo fuente ni el docker-compose.yml original.
+  modulo-a:
+    environment:
+      MODULO_B_URL: http://toxiproxy:8088/modulo-b
+      MODULO_C_URL: http://toxiproxy:8089/modulo-c
+    depends_on:
+      - toxiproxy
+
+  k6:
+    image: grafana/k6:0.54.0
+    profiles:
+      - load
+    environment:
+      - K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write
+      - K6_PROMETHEUS_RW_TREND_STATS=min,avg,med,p(90),p(95),p(99),max
+      - K6_PROMETHEUS_RW_PUSH_INTERVAL=2s
+      - TARGET_URL=http://nginx-publico/api/transacciones
+    volumes:
+      - ./pruebas_estres/k6:/scripts:ro
+      - ./pruebas_estres/resultados:/resultados
+    networks:
+      - red_publica

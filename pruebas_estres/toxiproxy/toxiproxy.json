@@ -1,0 +1,14 @@
+[
+  {
+    "name": "modulo_b",
+    "listen": "0.0.0.0:8088",
+    "upstream": "nginx-interno:80",
+    "enabled": true
+  },
+  {
+    "name": "modulo_c",
+    "listen": "0.0.0.0:8089",
+    "upstream": "nginx-interno:80",
+    "enabled": true
+  }
+]

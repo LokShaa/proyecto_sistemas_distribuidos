@@ -1,0 +1,14 @@
+{
+  "escenario": "escenario_6_caida_modulo_c",
+  "timestamp_utc": "2026-11-30T16:54:14.087Z",
+  "vus_objetivo": 15,
+  "duracion_segundos": 90.5,
+  "total_requests": 1473,
+  "requests_fallidas": 30,
+  "tps_promedio": 16.28,
+  "latencia_avg_ms": 373,
+  "latencia_p95_ms": 179.56,
+  "latencia_p99_ms": 9999.18,
+  "latencia_max_ms": 10001.35,
+  "tasa_error_pct": 2.04
+}

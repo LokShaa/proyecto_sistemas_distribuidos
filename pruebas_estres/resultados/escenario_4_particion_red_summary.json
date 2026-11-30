@@ -1,0 +1,14 @@
+{
+  "escenario": "escenario_4_particion_red",
+  "timestamp_utc": "2026-11-30T16:45:02.540Z",
+  "vus_objetivo": 15,
+  "duracion_segundos": 90.17,
+  "total_requests": 2147,
+  "requests_fallidas": 485,
+  "tps_promedio": 23.81,
+  "latencia_avg_ms": 128.06,
+  "latencia_p95_ms": 184.46,
+  "latencia_p99_ms": 229.21,
+  "latencia_max_ms": 467,
+  "tasa_error_pct": 22.59
+}

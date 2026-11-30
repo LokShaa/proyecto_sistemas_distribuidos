@@ -1,0 +1,14 @@
+{
+  "escenario": "escenario_2_fallo_bd_primaria",
+  "timestamp_utc": "2026-11-30T16:12:45.273Z",
+  "vus_objetivo": 15,
+  "duracion_segundos": 90.49,
+  "total_requests": 2098,
+  "requests_fallidas": 0,
+  "tps_promedio": 23.18,
+  "latencia_avg_ms": 140.79,
+  "latencia_p95_ms": 191.18,
+  "latencia_p99_ms": 214.51,
+  "latencia_max_ms": 239.07,
+  "tasa_error_pct": 0
+}
