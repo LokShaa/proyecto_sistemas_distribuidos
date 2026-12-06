@@ -10,6 +10,80 @@ const MODULO_B_URL = process.env.MODULO_B_URL || 'http://modulo-b:5000';
 const MODULO_C_URL = process.env.MODULO_C_URL || 'http://modulo-c:6000';
 const NODE_ID = hostname();
 
+// --- Patrones de Resiliencia (Punto 4.2: Timeout + Exponential Backoff + Circuit Breaker) ---
+const circuitBreakers = {
+  'modulo-b': { fallosConsecutivos: 0, abiertoHasta: 0, umbral: 5, cooldownMs: 8000 },
+  'modulo-c': { fallosConsecutivos: 0, abiertoHasta: 0, umbral: 4, cooldownMs: 10000 }
+};
+
+function verificarCircuito(servicio) {
+  const cb = circuitBreakers[servicio];
+  if (!cb) return;
+  if (Date.now() < cb.abiertoHasta) {
+    const err = new Error(`Circuit Breaker ABIERTO para ${servicio} (fail-fast activo)`);
+    err.code = 'CIRCUIT_OPEN';
+    throw err;
+  }
+}
+
+function registrarExitoCircuito(servicio) {
+  const cb = circuitBreakers[servicio];
+  if (cb) {
+    cb.fallosConsecutivos = 0;
+    cb.abiertoHasta = 0;
+  }
+}
+
+function registrarFalloCircuito(servicio) {
+  const cb = circuitBreakers[servicio];
+  if (!cb) return;
+  cb.fallosConsecutivos += 1;
+  if (cb.fallosConsecutivos >= cb.umbral) {
+    cb.abiertoHasta = Date.now() + cb.cooldownMs;
+    fastify.log.warn(`[CIRCUIT-BREAKER] Circuito abierto para ${servicio} durante ${cb.cooldownMs} ms`);
+  }
+}
+
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function requestResiliente(servicio, url, opciones, { timeoutMs = 4000, maxRetries = 2, baseDelayMs = 150 } = {}) {
+  verificarCircuito(servicio);
+
+  let ultimoError;
+  for (let intento = 0; intento <= maxRetries; intento++) {
+    try {
+      const res = await request(url, {
+        ...opciones,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+
+      if ([502, 503, 504].includes(res.statusCode) && intento < maxRetries) {
+        await res.body.dump();
+        const backoff = baseDelayMs * Math.pow(2, intento) + Math.floor(Math.random() * 50);
+        await esperar(backoff);
+        continue;
+      }
+
+      if (res.statusCode >= 500) {
+        registrarFalloCircuito(servicio);
+      } else {
+        registrarExitoCircuito(servicio);
+      }
+      return res;
+    } catch (err) {
+      ultimoError = err;
+      if (intento < maxRetries) {
+        const backoff = baseDelayMs * Math.pow(2, intento) + Math.floor(Math.random() * 50);
+        await esperar(backoff);
+        continue;
+      }
+    }
+  }
+
+  registrarFalloCircuito(servicio);
+  throw ultimoError;
+}
+
 fastify.addHook('onRequest', async (_req, reply) => {
   reply.header('X-Node-Id', NODE_ID);
 });
@@ -28,11 +102,16 @@ fastify.register(fastifyStatic, {
 // Función auxiliar para enviar cualquier evento a Módulo C
 async function registrarAuditoria(payloadAuditoria) {
   try {
-    const { statusCode, body, headers } = await request(`${MODULO_C_URL}/auditoria`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...payloadAuditoria, nodo_gateway: NODE_ID })
-    });
+    const { statusCode, body, headers } = await requestResiliente(
+      'modulo-c',
+      `${MODULO_C_URL}/auditoria`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...payloadAuditoria, nodo_gateway: NODE_ID })
+      },
+      { timeoutMs: 3000, maxRetries: 2, baseDelayMs: 120 }
+    );
     if (statusCode === 201) {
       const data = await body.json();
       return {
@@ -77,12 +156,17 @@ fastify.post('/api/transacciones', async (req, reply) => {
   const monedaLimpia = (moneda && String(moneda).trim() !== '') ? String(moneda).trim() : 'N/A';
 
   try {
-    // 1. Llamada interna a Módulo B (allí se hacen las validaciones y persistencia)
-    const { statusCode: statusB, body: bodyB, headers: headersB } = await request(`${MODULO_B_URL}/transacciones`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ cuenta_origen, cuenta_destino, monto, moneda, descripcion })
-    });
+    // 1. Llamada interna a Módulo B con timeout explícito (4s) + 2 reintentos con exponential backoff
+    const { statusCode: statusB, body: bodyB, headers: headersB } = await requestResiliente(
+      'modulo-b',
+      `${MODULO_B_URL}/transacciones`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cuenta_origen, cuenta_destino, monto, moneda, descripcion })
+      },
+      { timeoutMs: 4000, maxRetries: 2, baseDelayMs: 150 }
+    );
 
     const dataB = await bodyB.json();
 
