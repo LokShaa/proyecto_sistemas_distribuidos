@@ -66,7 +66,8 @@ services:
     volumes:
       - ./nginx/publico.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - modulo-a
+      modulo-a:
+        condition: service_healthy
     networks:
       - red_publica
 
@@ -76,8 +77,10 @@ services:
     volumes:
       - ./nginx/interno.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - modulo-b
-      - modulo-c
+      modulo-b:
+        condition: service_healthy
+      modulo-c:
+        condition: service_healthy
     networks:
       - red_servicios
  ##################################
@@ -90,6 +93,15 @@ services:
     environment:
       - MODULO_B_URL=http://nginx-interno/modulo-b
       - MODULO_C_URL=http://nginx-interno/modulo-c
+    depends_on:
+      nginx-interno:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
     networks:
       - red_publica
       - red_servicios
@@ -106,6 +118,15 @@ services:
       - DB_COORD_DIR=/coord
     volumes:
       - pg_coord:/coord
+    depends_on:
+      bd-relacional:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
     networks:
       - red_servicios
       - red_interna
@@ -118,6 +139,12 @@ services:
     expose:
       - "6000"
     env_file: ./modulo-c/.env
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:6000/health || exit 1" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
     networks:
       - red_servicios
       - red_interna
