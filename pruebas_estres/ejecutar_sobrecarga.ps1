@@ -230,7 +230,8 @@ if (Test-Path $SummaryFile) {
     $md.Add("- **Total peticiones:** $($s.total_requests) (Fallidas: $($s.requests_fallidas) | Errores 5xx/Timeout: $($s.errores_5xx))")
     $md.Add("- **TPS promedio global:** $($s.tps_promedio) req/s")
     $md.Add("- **Latencia global:** avg=$($s.latencia_avg_ms) ms | p95=$($s.latencia_p95_ms) ms | p99=$($s.latencia_p99_ms) ms | max=$($s.latencia_max_ms) ms")
-    $md.Add("- **Punto de quiebre:** $(if ($s.punto_de_quiebre.detectado) { "$($s.punto_de_quiebre.vus) VUs — $($s.punto_de_quiebre.motivo)" } else { $s.punto_de_quiebre.motivo })")
+    $pqTexto = if ($s.punto_de_quiebre.detectado) { "$($s.punto_de_quiebre.vus) VUs - $($s.punto_de_quiebre.motivo)" } else { $s.punto_de_quiebre.motivo }
+    $md.Add("- **Punto de quiebre:** $pqTexto")
     $md.Add("")
 
     $md.Add("## 1. Evolución por Escalón (Punto de Quiebre)")
@@ -259,7 +260,7 @@ if (Test-Path $SummaryFile) {
         $distMod = $s.distribucion_replicas.$modKey
         if ($distMod -and $distMod.replicas) {
             foreach ($r in $distMod.replicas) {
-                $cname = if ($NodeNameMap.ContainsKey($r.node_id)) { $NodeNameMap[$r.node_id] } else { "—" }
+                $cname = if ($NodeNameMap.ContainsKey($r.node_id)) { $NodeNameMap[$r.node_id] } else { "-" }
                 $md.Add("| $modKey | $($r.replica) | ``$cname`` | ``$($r.node_id)`` | $($r.requests) | **$($r.porcentaje)%** |")
             }
         }

@@ -1,14 +1,14 @@
 {
   "escenario": "escenario_3_latencia_300ms",
-  "timestamp_utc": "2026-11-30T16:42:39.503Z",
+  "timestamp_utc": "2026-12-08T15:07:08.200Z",
   "vus_objetivo": 15,
-  "duracion_segundos": 90.01,
-  "total_requests": 1774,
+  "duracion_segundos": 90.27,
+  "total_requests": 1717,
   "requests_fallidas": 0,
-  "tps_promedio": 19.71,
-  "latencia_avg_ms": 239.55,
-  "latencia_p95_ms": 445.28,
-  "latencia_p99_ms": 465.04,
-  "latencia_max_ms": 550.34,
+  "tps_promedio": 19.02,
+  "latencia_avg_ms": 261.11,
+  "latencia_p95_ms": 498.66,
+  "latencia_p99_ms": 545.81,
+  "latencia_max_ms": 617.54,
   "tasa_error_pct": 0
 }

@@ -1,0 +1,179 @@
+{
+  "escenario": "sobrecarga_punto_quiebre",
+  "timestamp_utc": "2026-12-08T15:17:06.931Z",
+  "escalones_vus": [
+    10,
+    25,
+    50,
+    80,
+    100
+  ],
+  "duracion_segundos": 161,
+  "total_requests": 5324,
+  "requests_fallidas": 376,
+  "errores_5xx": 376,
+  "tps_promedio": 33.07,
+  "latencia_avg_ms": 1319.14,
+  "latencia_p95_ms": 6012.61,
+  "latencia_p99_ms": 6098.49,
+  "latencia_max_ms": 10004.88,
+  "tasa_error_pct": 7.06,
+  "punto_de_quiebre": {
+    "detectado": true,
+    "vus": 10,
+    "motivo": "Latencia p95 supero 1000 ms (1057.41 ms)"
+  },
+  "por_escalon": [
+    {
+      "vus": 10,
+      "duracion_seg": 30,
+      "requests": 578,
+      "tps": 19.27,
+      "latencia_avg_ms": 226.94,
+      "latencia_p95_ms": 1057.41,
+      "latencia_p99_ms": 1459.33,
+      "errores_totales": 0,
+      "errores_5xx": 0,
+      "tasa_error_pct": 0
+    },
+    {
+      "vus": 25,
+      "duracion_seg": 30,
+      "requests": 982,
+      "tps": 32.73,
+      "latencia_avg_ms": 502.12,
+      "latencia_p95_ms": 2473.18,
+      "latencia_p99_ms": 3321.82,
+      "errores_totales": 0,
+      "errores_5xx": 0,
+      "tasa_error_pct": 0
+    },
+    {
+      "vus": 50,
+      "duracion_seg": 30,
+      "requests": 1132,
+      "tps": 37.73,
+      "latencia_avg_ms": 1072.42,
+      "latencia_p95_ms": 6008.9,
+      "latencia_p99_ms": 6024.96,
+      "errores_totales": 75,
+      "errores_5xx": 75,
+      "tasa_error_pct": 6.63
+    },
+    {
+      "vus": 80,
+      "duracion_seg": 30,
+      "requests": 1193,
+      "tps": 39.77,
+      "latencia_avg_ms": 1738.74,
+      "latencia_p95_ms": 6015.89,
+      "latencia_p99_ms": 6039.3,
+      "errores_totales": 137,
+      "errores_5xx": 137,
+      "tasa_error_pct": 11.48
+    },
+    {
+      "vus": 100,
+      "duracion_seg": 30,
+      "requests": 1162,
+      "tps": 38.73,
+      "latencia_avg_ms": 2331.62,
+      "latencia_p95_ms": 6055.16,
+      "latencia_p99_ms": 9906.97,
+      "errores_totales": 144,
+      "errores_5xx": 144,
+      "tasa_error_pct": 12.39
+    }
+  ],
+  "por_endpoint": [
+    {
+      "endpoint": "POST /api/transacciones",
+      "requests": 2683,
+      "errores": 12,
+      "tasa_error_pct": 0.45,
+      "latencia_avg_ms": 1104.93,
+      "latencia_p95_ms": 3217.86,
+      "latencia_p99_ms": 7502.6
+    },
+    {
+      "endpoint": "GET /api/auditorias",
+      "requests": 1041,
+      "errores": 0,
+      "tasa_error_pct": 0,
+      "latencia_avg_ms": 124.07,
+      "latencia_p95_ms": 205.45,
+      "latencia_p99_ms": 373.48
+    },
+    {
+      "endpoint": "GET /api/transacciones-bds",
+      "requests": 804,
+      "errores": 364,
+      "tasa_error_pct": 45.27,
+      "latencia_avg_ms": 4422.43,
+      "latencia_p95_ms": 6036.39,
+      "latencia_p99_ms": 6066.55
+    },
+    {
+      "endpoint": "GET /api/monitor/salud",
+      "requests": 796,
+      "errores": 0,
+      "tasa_error_pct": 0,
+      "latencia_avg_ms": 469.58,
+      "latencia_p95_ms": 1377.94,
+      "latencia_p99_ms": 2388.38
+    }
+  ],
+  "distribucion_replicas": {
+    "modulo_a": {
+      "total_contabilizado": 5312,
+      "replicas": [
+        {
+          "replica": "modulo_a #1",
+          "node_id": "6c0db5c9c774",
+          "requests": 2643,
+          "porcentaje": 49.76
+        },
+        {
+          "replica": "modulo_a #2",
+          "node_id": "d8bb45b72cf5",
+          "requests": 2669,
+          "porcentaje": 50.24
+        }
+      ]
+    },
+    "modulo_b": {
+      "total_contabilizado": 2671,
+      "replicas": [
+        {
+          "replica": "modulo_b #1",
+          "node_id": "8e5f31d5f07e",
+          "requests": 1331,
+          "porcentaje": 49.83
+        },
+        {
+          "replica": "modulo_b #2",
+          "node_id": "3b7bb6821913",
+          "requests": 1340,
+          "porcentaje": 50.17
+        }
+      ]
+    },
+    "modulo_c": {
+      "total_contabilizado": 2671,
+      "replicas": [
+        {
+          "replica": "modulo_c #1",
+          "node_id": "9b63ab59559a",
+          "requests": 1340,
+          "porcentaje": 50.17
+        },
+        {
+          "replica": "modulo_c #2",
+          "node_id": "9fd9b5761070",
+          "requests": 1331,
+          "porcentaje": 49.83
+        }
+      ]
+    }
+  }
+}

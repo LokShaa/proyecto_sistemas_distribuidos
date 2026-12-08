@@ -1,14 +1,14 @@
 {
   "escenario": "escenario_1_caida_modulo_b",
-  "timestamp_utc": "2026-11-30T16:48:36.114Z",
+  "timestamp_utc": "2026-12-08T14:39:58.492Z",
   "vus_objetivo": 15,
-  "duracion_segundos": 90.23,
-  "total_requests": 2049,
-  "requests_fallidas": 7,
-  "tps_promedio": 22.71,
-  "latencia_avg_ms": 153.55,
-  "latencia_p95_ms": 181.72,
-  "latencia_p99_ms": 209.97,
-  "latencia_max_ms": 10001.38,
-  "tasa_error_pct": 0.34
+  "duracion_segundos": 90.33,
+  "total_requests": 2022,
+  "requests_fallidas": 0,
+  "tps_promedio": 22.38,
+  "latencia_avg_ms": 161.12,
+  "latencia_p95_ms": 193.65,
+  "latencia_p99_ms": 2111.42,
+  "latencia_max_ms": 2194.43,
+  "tasa_error_pct": 0
 }

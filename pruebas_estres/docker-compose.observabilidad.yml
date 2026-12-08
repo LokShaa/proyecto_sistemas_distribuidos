@@ -57,7 +57,8 @@ services:
       MODULO_B_URL: http://toxiproxy:8088/modulo-b
       MODULO_C_URL: http://toxiproxy:8089/modulo-c
     depends_on:
-      - toxiproxy
+      toxiproxy:
+        condition: service_started
 
   k6:
     image: grafana/k6:0.54.0

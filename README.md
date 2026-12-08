@@ -1,4 +1,4 @@
-﻿# Proyecto Sistemas Distribuidos - Sistema Alta Disponibilidad (Unidad 3)
+# Proyecto Sistemas Distribuidos - Sistema Alta Disponibilidad (Unidad 3)
 
 Plataforma distribuida de compras de zapatillas y auditoría, diseñada para tener una alta disponibilidad, tolerancia a fallos, balanceo de carga y escalabilidad horizontal.
 
@@ -13,8 +13,9 @@ Esta nueva version del proyecto se compone de:
    - Módulo b: Tiene 2 replicas en Python /FastAPI en el puerto 5000
    - Módulo c: Tiene 2 replicas en Go en el puerto 6000
 * Capa de persistencia y escalabilidad:
-   - PostgreSQL: Topologia Primaria-Standby con replicas streaming, failover automático y particionamiento de tabla.
-   - MongoDB Atlas: Replica Set de 3 nodos para registrar la auditoría con particionamiento lógico distribuido. 
+   - PostgreSQL: Topologia Primaria-Standby con replicas streaming, failover automático y particionamiento de tabla (`PARTITION BY HASH` en 4 particiones).
+   - MongoDB Atlas: Replica Set de 3 nodos para registrar la auditoría con particionamiento lógico distribuido (`auditorias_p0` a `auditorias_p3`).
+   - Redis (`redis-cache`): Caché local compartida (últimas 100 auditorías) y cola de contingencia offline (`cola:pendientes_mongo`, hasta 2.000 eventos) con persistencia AOF (`--appendonly yes`) y sincronización automática hacia MongoDB Atlas al recuperar conectividad, manteniendo *stateless* a ambas réplicas del Módulo C.
 ## Requisitos Previos
 * Docker y Docker Compose v2 instalados.
 * PowerShell o terminal para poder ejecutar los scripts de pruebas 
