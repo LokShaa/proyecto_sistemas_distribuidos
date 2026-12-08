@@ -44,6 +44,26 @@ Cada escenario dura **90 segundos** (15s rampa subida + 60s carga sostenida con 
 
 ---
 
+## Paso 2.5: Prueba de Sobrecarga Escalonada, Punto de Quiebre, CPU/RAM y Balanceo (Sección 4.3 y 4.4)
+
+Además de los escenarios de caos a 15 VUs fijos, puedes ejecutar la prueba de sobrecarga escalonada que sube progresivamente la concurrencia (**10 → 25 → 50 → 80 → 100 VUs**), mezcla escrituras (`POST /api/transacciones`) con lecturas del dashboard (`GET /api/auditorias`, `/api/transacciones-bds`, `/api/monitor/salud`), captura **CPU y RAM por contenedor** vía `docker stats` y contabiliza la **distribución de carga entre réplicas** de A, B y C usando `X-Node-Id`:
+
+```powershell
+.\pruebas_estres\ejecutar_sobrecarga.ps1
+```
+
+> Puedes personalizar los escalones o duración si quieres empujar más allá el punto de quiebre, por ejemplo:
+> ```powershell
+> .\pruebas_estres\ejecutar_sobrecarga.ps1 -Escalones "10,25,50,80,100,150" -HoldSeg 30
+> ```
+
+Al finalizar, genera automáticamente en `pruebas_estres/resultados/`:
+* `sobrecarga_reporte.md`: 4 tablas listas para pegar en el informe (punto de quiebre por escalón, rendimiento por endpoint, distribución `%` entre réplicas de A/B/C y resumen CPU/RAM por contenedor).
+* `sobrecarga_docker_stats.csv` y `sobrecarga_recursos_resumen.csv`: datos crudos y promedios/picos de `docker stats`.
+* `sobrecarga_punto_quiebre_summary.json`: resumen completo estructurado de k6.
+
+---
+
 ## Paso 3: Recolectar Métricas y Capturas para el Informe
 
 1. **Tabla Comparativa (Sección 3.2):** Al terminar cada escenario, el script guarda automáticamente la fila lista en:
