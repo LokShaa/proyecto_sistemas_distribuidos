@@ -1,31 +1,53 @@
-﻿# Proyecto Sistemas Distribuidos - Transacciones y Auditoría
+﻿# Proyecto Sistemas Distribuidos - Sistema Alta Disponibilidad (Unidad 3)
 
-Arquitectura distribuida compuesta por un API Gateway (Node.js), Servicio de Dominio (Python/PostgreSQL) y Servicio de Auditoría (Go/MongoDB).
+Plataforma distribuida de compras de zapatillas y auditoría, diseñada para tener una alta disponibilidad, tolerancia a fallos, balanceo de carga y escalabilidad horizontal.
 
+## Arquitectura del Sistema
+
+Esta nueva version del proyecto se compone de:
+* 2 balanceadores de carga 
+   - nginx-publico: Es el reverse proxy de entrada el cual distribuye el trafico entre las replicas del Módulo a
+   - nginx-interno: Es el balanceador interno que detecta los fallos y distribuye hacia los Módulos b y c
+* Replicas
+   - Módulo a: Este tiene 2 replicas en Node.js / Fastify en el puerto 8080
+   - Módulo b: Tiene 2 replicas en Python /FastAPI en el puerto 5000
+   - Módulo c: Tiene 2 replicas en Go en el puerto 6000
+* Capa de persistencia y escalabilidad:
+   - PostgreSQL: Topologia Primaria-Standby con replicas streaming, failover automático y particionamiento de tabla.
+   - MongoDB Atlas: Replica Set de 3 nodos para registrar la auditoría con particionamiento lógico distribuido. 
 ## Requisitos Previos
-* Docker y Docker Compose instalados.
-* URI de conexión a clúster de MongoDB.
+* Docker y Docker Compose v2 instalados.
+* PowerShell o terminal para poder ejecutar los scripts de pruebas 
+* Cadena conexion valida al MongoDB Atlas
 
 ## Instrucciones de Despliegue
 1. Clonar el repositorio:
    ```bash
    git clone https://github.com/LokShaa/proyecto_sistemas_distribuidos.git
    cd proyecto_sistemas_distribuidos
-```
-2. Crear un archivo `.env` en la raíz (basado en un `.env.example` si aplica) o definir la variable temporalmente en la terminal.
-3. Ejecutar `export MONGO_URI="tu_cadena_aqui"` (en Linux/Mac) o establecer la variable de entorno en Windows.
-4. Levantar los servicios:
+   ```
+2. Crear un archivo .env en el Módulo C utilizando como referencia la plantilla .env.example, colocando URI reales del MongoDB Atlas
+   - Para PowerShell: Copy-Item modulo-c\.env.example modulo-c\.env
+   - Para Linux/Mac: cp modulo-c/.env.example modulo-c/.env
+3. Levantar los servicios:
    ```bash
    docker compose up --build -d
+   ```
+4. Verificar que los contenedores esten activos y en healthy
+   docker compose ps
 
-```
-## Pruebas
 
-En la raíz del proyecto se incluye el archivo `pruebas_postman.json`.
+## Acceso al Frontend
 
-1. Abre Postman o Insomnia.
-2. Importa el archivo JSON.
-3. Ejecuta los escenarios de prueba incluidos (Transacción Exitosa y Transacción Fallida).
+Una vez que se comprueba que todo este activo y en un estado healthy abrimos el navegador, donde podemos utilizar los siguientes links para acceder o trasladarse a traves de las paginas.
+
+   - Operaciones de transacciones: http://localhost
+   - Visualizacion de estados en tiempo real: http://localhost/estado.html
+   - Monitoreo de salud: http://localhost/salud.html
+
+## Pruebas de estres, caos y observabilidad
+
+Los scripts de carga, inyección de fallos y monitoreo se encuentran dentro de la carpeta "pruebas_estres", donde dentro se encontraran mas detalles en "GUIA_EJECUCION.md"
 
 ## Evidencia del flujo de información
 
@@ -40,3 +62,5 @@ Para verificar que la informacion viajo en el orden requerido se debe realizar l
 3. Registro de auditoría en MongoDB (Módulo C)
    docker compose logs modulo-c
 
+4. Para detener los servicios y limpiar los volúmenes locales:
+   docker compose down -v
